@@ -7,38 +7,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scanner
 
 ZERO_SHA = "0" * 40
-EXCLUDE_ALLOWLIST = ":(exclude).githooks/allowlist.txt"
-
-
-def merge_base_or_root(local_sha):
-    for base_ref in ("origin/main", "main"):
-        result = subprocess.run(
-            ["git", "merge-base", base_ref, local_sha],
-            capture_output=True, text=True,
-        )
-        if result.returncode == 0:
-            return result.stdout.strip()
-    result = subprocess.run(
-        ["git", "rev-list", "--max-parents=0", local_sha],
-        capture_output=True, text=True,
-    )
-    lines = result.stdout.strip().splitlines()
-    return lines[0] if lines else local_sha
-
-
-def range_filenames(range_spec):
-    out = subprocess.run(
-        ["git", "diff", "--name-only", range_spec],
-        capture_output=True, text=True,
-    ).stdout
-    return [line for line in out.splitlines() if line]
-
-
-def range_diff(range_spec):
-    return subprocess.run(
-        ["git", "diff", range_spec, "-U0", "--", ".", EXCLUDE_ALLOWLIST],
-        capture_output=True, text=True,
-    ).stdout
 
 
 def main():
@@ -54,13 +22,13 @@ def main():
         if local_sha == ZERO_SHA:
             continue
 
-        base = remote_sha if remote_sha != ZERO_SHA else merge_base_or_root(local_sha)
+        base = remote_sha if remote_sha != ZERO_SHA else scanner.merge_base_or_root(local_sha)
         range_spec = f"{base}..{local_sha}"
 
-        for path, pattern in scanner.check_filenames(range_filenames(range_spec)):
+        for path, pattern in scanner.check_filenames(scanner.range_filenames(range_spec)):
             errors.append(f"blocked filename in {local_ref}: {path} (matches {pattern!r})")
 
-        for filename, finding, snippet in scanner.scan_diff(range_diff(range_spec)):
+        for filename, finding, snippet in scanner.scan_diff(scanner.range_diff(range_spec)):
             errors.append(f"{local_ref} {filename}: {finding} -> {snippet}")
 
         if gitleaks_ok:

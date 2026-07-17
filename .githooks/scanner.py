@@ -114,3 +114,34 @@ def gitleaks_available():
 
 def run_gitleaks(args):
     return subprocess.run(["gitleaks", *args], capture_output=True, text=True)
+
+
+def merge_base_or_root(sha):
+    for base_ref in ("origin/main", "main"):
+        result = subprocess.run(
+            ["git", "merge-base", base_ref, sha],
+            capture_output=True, text=True,
+        )
+        if result.returncode == 0:
+            return result.stdout.strip()
+    result = subprocess.run(
+        ["git", "rev-list", "--max-parents=0", sha],
+        capture_output=True, text=True,
+    )
+    lines = result.stdout.strip().splitlines()
+    return lines[0] if lines else sha
+
+
+def range_filenames(range_spec):
+    out = subprocess.run(
+        ["git", "diff", "--name-only", range_spec],
+        capture_output=True, text=True,
+    ).stdout
+    return [line for line in out.splitlines() if line]
+
+
+def range_diff(range_spec):
+    return subprocess.run(
+        ["git", "diff", range_spec, "-U0", "--", ".", ":(exclude).githooks/allowlist.txt"],
+        capture_output=True, text=True,
+    ).stdout
