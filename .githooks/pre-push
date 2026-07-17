@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scanner
+
+ZERO_SHA = "0" * 40
+EXCLUDE_ALLOWLIST = ":(exclude).githooks/allowlist.txt"
+
+
+def merge_base_or_root(local_sha):
+    for base_ref in ("origin/main", "main"):
+        result = subprocess.run(
+            ["git", "merge-base", base_ref, local_sha],
+            capture_output=True, text=True,
+        )
+        if result.returncode == 0:
+            return result.stdout.strip()
+    result = subprocess.run(
+        ["git", "rev-list", "--max-parents=0", local_sha],
+        capture_output=True, text=True,
+    )
+    lines = result.stdout.strip().splitlines()
+    return lines[0] if lines else local_sha
+
+
+def range_filenames(range_spec):
+    out = subprocess.run(
+        ["git", "diff", "--name-only", range_spec],
+        capture_output=True, text=True,
+    ).stdout
+    return [line for line in out.splitlines() if line]
+
+
+def range_diff(range_spec):
+    return subprocess.run(
+        ["git", "diff", range_spec, "-U0", "--", ".", EXCLUDE_ALLOWLIST],
+        capture_output=True, text=True,
+    ).stdout
+
+
+def main():
+    errors = []
+    gitleaks_ok = scanner.gitleaks_available()
+    if not gitleaks_ok:
+        errors.append("gitleaks is not installed — install it before pushing (brew install gitleaks)")
+
+    for line in sys.stdin.read().splitlines():
+        if not line.strip():
+            continue
+        local_ref, local_sha, remote_ref, remote_sha = line.split()
+        if local_sha == ZERO_SHA:
+            continue
+
+        base = remote_sha if remote_sha != ZERO_SHA else merge_base_or_root(local_sha)
+        range_spec = f"{base}..{local_sha}"
+
+        for path, pattern in scanner.check_filenames(range_filenames(range_spec)):
+            errors.append(f"blocked filename in {local_ref}: {path} (matches {pattern!r})")
+
+        for filename, finding, snippet in scanner.scan_diff(range_diff(range_spec)):
+            errors.append(f"{local_ref} {filename}: {finding} -> {snippet}")
+
+        if gitleaks_ok:
+            result = scanner.run_gitleaks(
+                ["detect", "--source", ".", "--log-opts", range_spec, "--redact", "-v"]
+            )
+            if result.returncode != 0:
+                errors.append(f"gitleaks found issues pushing {local_ref}:")
+                if result.stdout.strip():
+                    errors.append(result.stdout.strip())
+                if result.stderr.strip():
+                    errors.append(result.stderr.strip())
+
+    if errors:
+        print("pre-push blocked:\n")
+        for error in errors:
+            print(f"  - {error}")
+        print("\nIf this is a false positive, add the exact matching substring to .githooks/allowlist.txt")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

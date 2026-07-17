@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scanner
+
+
+def main():
+    msg_path = Path(sys.argv[1])
+    allowlist = scanner.load_allowlist()
+    errors = []
+
+    for line in msg_path.read_text().splitlines():
+        if line.startswith("#") or scanner.is_allowlisted(line, allowlist):
+            continue
+        for finding in scanner.scan_line(line):
+            errors.append(f"{finding} -> {line.strip()[:120]}")
+
+    if errors:
+        print("commit-msg blocked:\n")
+        for error in errors:
+            print(f"  - {error}")
+        print("\nIf this is a false positive, add the exact matching substring to .githooks/allowlist.txt")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

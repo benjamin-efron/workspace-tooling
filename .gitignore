@@ -1,1 +1,49 @@
 .DS_Store
+
+# Credentials/keys
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+id_dsa*
+credentials.*
+.aws/
+.gcloud/
+.azure/
+.ssh/
+.netrc
+.npmrc
+.pypirc
+.pgpass
+*.kube/config
+*.tfstate
+*.tfvars
+
+# PII/data exports — this repo is pure config, no legitimate data files
+*.csv
+*.xlsx
+*.sql
+*.dump
+*.sqlite
+*.db
+*dump*
+*export*
+*backup*
+*.bak
+
+# Debug artifacts that often embed live secrets (e.g. HAR files carry cookies/auth headers)
+*.har
+*.log
+.bash_history
+.zsh_history
+.python_history
+
+# Machine-local Claude Code permissions — untracked here on purpose, not just via global gitignore
+.claude/settings.local.json

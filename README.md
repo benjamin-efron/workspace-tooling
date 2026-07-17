@@ -102,6 +102,55 @@ python3 claude/install.py
 
 See each tool's README for prerequisites, required macOS settings, and common commands.
 
+## Security
+
+This repo is public. `.githooks/` holds tracked pre-commit/commit-msg/pre-push hooks
+that block secrets and PHI/PII-shaped content before it ever reaches GitHub — they're
+per-repo, not a per-machine install, so unlike the tools above there's no
+`install.py`, just a one-time git config command on each clone:
+
+```sh
+brew install gitleaks   # prerequisite — hooks fail closed (block, don't skip) if missing
+git config core.hooksPath .githooks
+```
+
+What the hooks check:
+
+- **`pre-commit`**: blocks staging files with secret/PII-shaped names (`.env`, `*.pem`,
+  `*.csv`, `*dump*`, ...), scans the staged diff for PHI/PII-shaped content (SSNs,
+  Luhn-valid credit card numbers, emails, IPs, phone numbers, PHI keywords like
+  `patient`/`MRN`/`DOB` near a number), and runs `gitleaks protect --staged` for
+  secrets.
+- **`commit-msg`**: same PHI/PII scan against the commit message text.
+- **`pre-push`**: re-scans the full commit range about to be pushed (not just staged
+  changes) — this is what catches a commit made before hooks were installed, or one
+  amended/rebased after a clean `pre-commit` pass.
+
+All three fail closed: if `gitleaks` isn't installed, the hook blocks rather than
+silently skipping the scan. False positives can be suppressed by adding the exact
+matching substring to `.githooks/allowlist.txt` (tracked, so allowlisting is
+reviewable, not silent).
+
+These hooks only run if `core.hooksPath` is set and can be bypassed with
+`--no-verify`, so they're not the only layer — GitHub's server-side settings below are
+the backstop that runs regardless of local machine state. Configure these once, from
+the repo's Settings tab:
+
+- **Code security** → enable **Secret scanning** and **Push protection** (free for
+  public repos; blocks a `git push` server-side if it contains a recognized secret
+  pattern, before the content becomes public).
+- **Branches** → add a protection rule for `main`: require a pull request before
+  merging (no required approvals — solo maintainer), require the `gitleaks` status
+  check to pass (from `.github/workflows/gitleaks.yml` — open one test PR first so the
+  check appears in the picker), block force pushes, block deletions.
+
+Note the real limits of this: push protection only covers GitHub's built-in secret
+patterns (custom patterns need a paid license, not available on the free public tier),
+and there's no way to make a PR private on a public repo — once something is pushed,
+it's public immediately, regardless of PR or branch state. The CI check above is a
+detective control (it runs after a push already succeeded, as an alarm and merge
+gate); the hooks and push protection are the only preventative layers.
+
 ## Adding a new tool
 
 1. Create a directory named after the tool.

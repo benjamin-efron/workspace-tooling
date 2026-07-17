@@ -1,0 +1,4 @@
+# One entry per line: an exact substring that, if present in a flagged line,
+# suppresses that finding. Entries are tracked in git so allowlisting is
+# reviewable, not a silent bypass. Keep entries as specific as possible.
+noreply@anthropic.com
