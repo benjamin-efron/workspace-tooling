@@ -12,31 +12,30 @@ local MARGIN_R = 20
 local MARGIN_T = 40
 local CORNER_R = 14
 
--- ── Colors ────────────────────────────────────────────────────────────────────
-local C_BG_IDLE  = {red=0.08, green=0.08, blue=0.10, alpha=0.88}
-local C_BG_FOCUS = {red=0.05, green=0.12, blue=0.25, alpha=0.94}
-local C_SEL      = {red=0.18, green=0.38, blue=0.65, alpha=1.0}
-local C_HEADER   = {red=0.75, green=0.85, blue=1.0,  alpha=1.0}
-local C_TEXT     = {red=1.0,  green=1.0,  blue=1.0,  alpha=0.9}
-local C_DIM      = {red=0.5,  green=0.5,  blue=0.5,  alpha=1.0}
+-- ── Colors (CSS rgba strings) ───────────────────────────────────────────────────
+local C_BG_IDLE  = 'rgba(20,20,26,0.88)'
+local C_BG_FOCUS = 'rgba(13,31,64,0.94)'
+local C_SEL      = 'rgba(46,97,166,1.0)'
+local C_HEADER   = 'rgba(191,217,255,1.0)'
+local C_TEXT     = 'rgba(255,255,255,0.9)'
+local C_DIM      = 'rgba(128,128,128,1.0)'
 
 -- ── State ─────────────────────────────────────────────────────────────────────
 local HIDDEN  = 'hidden'
 local VISIBLE = 'visible'   -- notification arrived, not keyboard-focused
 local FOCUSED = 'focused'
 
--- Each entry: {session_id, label, workspace, tmux_pane}
+-- Each entry: {session_id, label, workspace, tmux_pane, window_id}
 local notifications = {}
 local state         = HIDDEN
 local selectedIdx   = 1
-local modal         = hs.hotkey.modal.new()
 
--- Canvas is stored in a global so reloads can destroy the previous instance.
-if _G._cnHudCanvas then
-    pcall(function() _G._cnHudCanvas:delete() end)
-    _G._cnHudCanvas = nil
+-- The webview is stored in a global so reloads destroy the previous instance.
+if _G._cnHudWebview then
+    pcall(function() _G._cnHudWebview:delete() end)
+    _G._cnHudWebview = nil
 end
-local canvas = nil
+local webview = nil
 
 -- ── Helpers ───────────────────────────────────────────────────────────────────
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
@@ -47,73 +46,168 @@ local function focusedScreen()
     return hs.screen.mainScreen()
 end
 
-local function render()
-    if canvas then canvas:delete(); canvas = nil end
-    if state == HIDDEN then return end
+local function escapeHtml(s)
+    return (tostring(s):gsub('[&<>"]', {
+        ['&'] = '&amp;', ['<'] = '&lt;', ['>'] = '&gt;', ['"'] = '&quot;',
+    }))
+end
+
+local function buildHtml()
+    local n  = #notifications
+    local bg = state == FOCUSED and C_BG_FOCUS or C_BG_IDLE
+
+    local items = {}
+    if n == 0 then
+        items[#items+1] = '<div class="empty">No pending sessions</div>'
+    else
+        for i, notif in ipairs(notifications) do
+            local sel = (state == FOCUSED and i == selectedIdx)
+            items[#items+1] = string.format(
+                '<div class="item%s">%s</div>',
+                sel and ' sel' or '', escapeHtml(notif.label))
+        end
+    end
+
+    return string.format([[
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  html, body { margin:0; padding:0; background:transparent; overflow:hidden; }
+  #hud {
+    width:%dpx; box-sizing:border-box;
+    background:%s; border-radius:%dpx;
+    font-family:-apple-system, Helvetica, sans-serif;
+    -webkit-user-select:none;
+  }
+  #header {
+    font-size:20px; font-weight:bold; color:%s;
+    padding:14px %dpx 0 %dpx; height:26px;
+  }
+  .empty {
+    font-size:17px; color:%s; text-align:center;
+    height:%dpx; line-height:%dpx;
+  }
+  .item {
+    font-size:18px; font-weight:bold; color:%s;
+    height:%dpx; line-height:%dpx; padding:0 %dpx;
+    box-sizing:border-box;
+  }
+  .item.sel { background:%s; border-radius:6px; }
+</style>
+</head>
+<body>
+  <div id="hud">
+    <div id="header">%s</div>
+    %s
+  </div>
+  <script>
+    document.addEventListener('keydown', function (e) {
+      var action = null;
+      if (e.key === 'j') action = 'down';
+      else if (e.key === 'k') action = 'up';
+      else if (e.key === 'd') action = 'dismiss';
+      else if (e.key === 'Enter') action = 'select';
+      if (action) {
+        e.preventDefault();
+        window.webkit.messageHandlers.cn.postMessage({action: action});
+      }
+    });
+  </script>
+</body>
+</html>
+]], W, bg, CORNER_R,
+    C_HEADER, PAD, PAD,
+    C_DIM, ITEM_H - 8, ITEM_H - 8,
+    C_TEXT, ITEM_H, ITEM_H, PAD,
+    C_SEL,
+    n > 0 and ('Claude  (' .. n .. ')') or 'Claude',
+    table.concat(items))
+end
+
+-- Forward-declared so the usercontent callback (wired up in ensureWebview,
+-- called lazily on first show) can call back into them.
+local render, hide, navigate
+
+local function ensureWebview()
+    if webview then return end
+
+    local ucc = hs.webview.usercontent.new('cn')
+    ucc:setCallback(function(message)
+        local action = message.body and message.body.action
+        if action == 'down' then
+            selectedIdx = clamp(selectedIdx + 1, 1, math.max(#notifications, 1))
+            render()
+        elseif action == 'up' then
+            selectedIdx = clamp(selectedIdx - 1, 1, math.max(#notifications, 1))
+            render()
+        elseif action == 'dismiss' then
+            if #notifications > 0 then
+                table.remove(notifications, selectedIdx)
+                selectedIdx = clamp(selectedIdx, 1, math.max(#notifications, 1))
+                if #notifications == 0 then hide() else render() end
+            end
+        elseif action == 'select' then
+            if #notifications > 0 then
+                navigate(notifications[selectedIdx])
+            end
+        end
+    end)
+
+    webview = hs.webview.new({x = 0, y = 0, w = W, h = HEADER_H}, {}, ucc)
+    _G._cnHudWebview = webview
+
+    -- Borderless (default) + nonactivating so showing/focusing this panel
+    -- doesn't bring other Hammerspoon windows forward with it.
+    webview:windowStyle({'nonactivating'})
+    webview:transparent(true)
+    webview:level(hs.drawing.windowLevels.overlay)
+
+    -- Real keyboard focus is gated by allowTextEntry (it backs
+    -- canBecomeKeyWindow) rather than by show()/hide() — this is how the HUD
+    -- can be shown passively (VISIBLE) without stealing focus, and only grabs
+    -- real key-window/keyboard status when explicitly toggled to FOCUSED.
+    -- Deliberately not using webview:hswindow():focus() here — that path
+    -- (hs.window.allWindows()) is a documented Hammerspoon bug that can
+    -- beachball the app (hammerspoon/hammerspoon#3073, #905).
+    webview:allowTextEntry(false)
+
+    webview:windowCallback(function(action, _wv, focusState)
+        if action == 'focusChange' and focusState == false and state == FOCUSED then
+            -- Real OS focus moved elsewhere (e.g. cmd-tab) — drop back to a
+            -- passive, non-capturing display instead of showing a stale
+            -- "focused" selection UI that no longer actually has keyboard focus.
+            state = VISIBLE
+            render()
+        end
+    end)
+end
+
+render = function()
+    if state == HIDDEN then
+        if webview then webview:hide() end
+        return
+    end
+
+    ensureWebview()
 
     local sf = focusedScreen():frame()
     local n  = #notifications
     local h  = HEADER_H + math.max(n, 1) * ITEM_H + 8
 
-    canvas = hs.canvas.new({
-        x = sf.x + sf.w - W - MARGIN_R,
-        y = sf.y + MARGIN_T,
-        w = W, h = h,
-    })
-    _G._cnHudCanvas = canvas
-    canvas:level(hs.canvas.windowLevels.overlay)
-
-    -- Background
-    canvas[#canvas+1] = {
-        type             = 'rectangle', action = 'fill',
-        fillColor        = state == FOCUSED and C_BG_FOCUS or C_BG_IDLE,
-        roundedRectRadii = {xRadius=CORNER_R, yRadius=CORNER_R},
-        frame            = {x=0, y=0, w=W, h=h},
-    }
-
-    -- Header
-    canvas[#canvas+1] = {
-        type='text', textAlignment='left',
-        textFont='Helvetica-Bold', textSize=20, textColor=C_HEADER,
-        text  = n > 0 and ('Claude  (' .. n .. ')') or 'Claude',
-        frame = {x=PAD, y=14, w=W-PAD*2, h=26},
-    }
-
-    if n == 0 then
-        canvas[#canvas+1] = {
-            type='text', textAlignment='center',
-            textFont='Helvetica', textSize=17, textColor=C_DIM,
-            text  = 'No pending sessions',
-            frame = {x=0, y=HEADER_H+8, w=W, h=ITEM_H-8},
-        }
-    else
-        for i, notif in ipairs(notifications) do
-            local iy = HEADER_H + (i-1)*ITEM_H
-            if state == FOCUSED and i == selectedIdx then
-                canvas[#canvas+1] = {
-                    type='rectangle', action='fill', fillColor=C_SEL,
-                    frame={x=2, y=iy, w=W-4, h=ITEM_H},
-                }
-            end
-            canvas[#canvas+1] = {
-                type='text', textAlignment='left',
-                textFont='Helvetica-Bold', textSize=18, textColor=C_TEXT,
-                text  = notif.label,
-                frame = {x=PAD, y=iy+14, w=W-PAD*2, h=24},
-            }
-        end
-    end
-
-    canvas:show()
+    webview:size({w = W, h = h})
+    webview:topLeft({x = sf.x + sf.w - W - MARGIN_R, y = sf.y + MARGIN_T})
+    webview:html(buildHtml())
+    webview:allowTextEntry(state == FOCUSED)
+    webview:show()
 end
 
-local function hide()
+hide = function()
     state = HIDDEN
-    modal:exit()
     render()
 end
 
-local function navigate(notif)
+navigate = function(notif)
     print('cn navigate: ws=' .. tostring(notif.workspace) .. ' pane=' .. tostring(notif.tmux_pane)
         .. ' winId=' .. tostring(notif.window_id))
 
@@ -164,31 +258,6 @@ local function navigate(notif)
     hide()
 end
 
--- ── Modal keyboard controls (active only when HUD is focused) ─────────────────
-modal:bind('', 'j', function()
-    selectedIdx = clamp(selectedIdx+1, 1, math.max(#notifications, 1))
-    render()
-end)
-
-modal:bind('', 'k', function()
-    selectedIdx = clamp(selectedIdx-1, 1, math.max(#notifications, 1))
-    render()
-end)
-
-modal:bind('', 'd', function()
-    if #notifications > 0 then
-        table.remove(notifications, selectedIdx)
-        selectedIdx = clamp(selectedIdx, 1, math.max(#notifications, 1))
-        if #notifications == 0 then hide() else render() end
-    end
-end)
-
-modal:bind('', 'return', function()
-    if #notifications > 0 then
-        navigate(notifications[selectedIdx])
-    end
-end)
-
 -- ── Public API ────────────────────────────────────────────────────────────────
 
 function M.addFromFile(path)
@@ -228,7 +297,6 @@ function M.toggle()
     else
         -- HIDDEN or VISIBLE → FOCUSED
         state = FOCUSED
-        modal:enter()
         render()
     end
 end
