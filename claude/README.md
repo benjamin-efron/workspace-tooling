@@ -1,8 +1,8 @@
 # claude
 
-Claude Code hooks that fire on every `Notification` and `Stop` event, resolve which
-AeroSpace window/workspace and tmux session the event came from, and hand that off to
-Hammerspoon's notification HUD.
+Three things: Claude Code hooks that fire on every `Notification` and `Stop` event and
+hand off to Hammerspoon's notification HUD, a custom statusline, and a mechanism for
+backing up Claude Code preferences to this repo without ever committing secrets.
 
 ## Depends on
 
@@ -31,10 +31,109 @@ relies on is already in place before it's wired up. See the
 ```sh
 python3 claude/install.py
 ```
-Follow the printed instructions to add the `Notification`/`Stop` hook entries to
-`~/.claude/settings.json` (never modified directly, since it may hold other unrelated
-settings) and to confirm `ClaudeNotifications = require('claude_notifications')` is in
-`~/.hammerspoon/init.lua`.
+Follow the printed instructions to confirm `ClaudeNotifications =
+require('claude_notifications')` is in `~/.hammerspoon/init.lua`. `_mine/hooks/` and
+`_mine/scripts/` are fully replaced on every run; `~/.claude/settings.json` is merged
+(see below), never fully replaced or printed-as-instructions.
+
+## Settings backup (`_mine/settings/settings.json`)
+
+`~/.claude/settings.json` can hold machine-specific secrets (e.g. a work resource-
+tracking token in `env` or `apiKeyHelper`), and this repo is **public**, so it's never
+copied wholesale. Instead `_mine/settings/settings.json` holds a specific allowlist of
+non-sensitive preference keys (`model`, `editorMode`, `tui`, `statusLine`,
+`permissions.defaultMode`, the `hooks` entries this tool owns, and a handful of UI
+toggles), and `install.py`:
+
+1. Backs up the live `~/.claude/settings.json` to `settings.json.bak`.
+2. Substitutes `$HOME` in the template (statusline/hook command paths need this the
+   same way AeroSpace does — see the root README's "Install-time path expansion"
+   principle).
+3. Merges — scalar managed keys overwrite the existing value, `permissions` and `hooks`
+   merge per-sub-key — so anything not on the allowlist (tokens, `apiKeyHelper`, `env`,
+   `enabledPlugins`, `extraKnownMarketplaces`, any hand-added permission rules or hook
+   events) is left completely untouched and never has to appear in this repo.
+
+There is no imperative `claude config set`-style CLI for these keys (only `claude mcp`
+and `claude plugin` persist config, and to their own files) — `/config` inside a session
+is the only way to change most of them, which is why this repo captures the *result*
+(the JSON) rather than a replay script. Per-machine permission allowlists live in
+`~/.claude/settings.local.json`, which this tool never touches. Plugins and MCP servers
+aren't managed here either — use `claude plugin` / `claude mcp`, which own their own
+config state and shouldn't be hand-edited.
+
+## Statusline (`_mine/scripts/statusline.py`)
+
+Reads the JSON Claude Code pipes to `statusLine.command` on stdin and prints a
+color-coded status line, widgets separated by a padded `·` (muted grey, recedes rather
+than competing with content) for breathing room on a wide terminal.
+
+Colors live in a `THEMES` registry at the top of the script, keyed by semantic role
+(`model`, `low`/`moderate`/`high`, `vim_normal`/`vim_insert`/`vim_visual`/
+`vim_visual_line`, `git`, `diff_add`/`diff_del`, `session_name`, `pr_approved`/
+`pr_changes_requested`/`pr_default`, `busy`, `effort`, `fast`, `separator`, `bracket`)
+rather than by the source theme's own accent names — every other line in the script
+reads `C['role']` (the resolved, currently-active palette) rather than a hex value, so
+trying a different theme is just changing `ACTIVE_THEME` at the top and adding a new
+entry to `THEMES` if it isn't there yet. Which roles render bold (`BOLD_ROLES`) is a
+formatting decision independent of the palette, so it isn't repeated per theme.
+
+Currently active: [Tokyo Night Storm](https://github.com/folke/tokyonight.nvim)
+(`lua/tokyonight/colors/storm.lua`) — leans blue/green/teal/cyan. Also registered:
+[Catppuccin Mocha](https://catppuccin.com/palette/) (used before switching on request,
+more violet/peach-leaning), [Nord](https://www.nordtheme.com/docs/colors-and-palettes)
+(minimal, restrained, arctic blue), [Everforest Dark Hard](https://github.com/sainnhe/everforest)
+(green-forward), and [Iceberg Dark](https://github.com/cocopon/iceberg.vim) (cool, muted
+blue-black — hex values sourced from Ghostty's bundled theme resource since the upstream
+repo doesn't publish a plain-text palette). Nord and Iceberg have fewer distinct source
+hues than the other themes, so they lean on more role reuse than usual — noted inline in
+each theme's dict. Whichever theme is active, the same design rules apply:
+every accent comes from one coordinated source rather than being picked ad hoc, and a
+color is only reused across roles where the semantics genuinely line up (red = "needs
+attention" for high context usage, removed lines, *and* a PR with requested changes;
+green = "good" for low usage, added lines, *and* an approved PR) — never two unrelated
+concepts sharing a color by coincidence. Brackets/parens framing a widget, and the `·`
+separators between widgets, use their own muted blue-grey/grey (the `bracket`/
+`separator` roles) rather than pure grey/`DIM`, which loses contrast on some
+backgrounds, so punctuation never competes with the content it's framing.
+
+- **Line 1** (always shown): model name, context-window bar + raw token count (bar
+  fill is relative to the model's actual context size; color is by absolute tokens used
+  — green under 150k, amber 150k–300k, red 300k+, since Claude 5-series models default
+  to much larger windows than the old 200k-based thresholds assumed), vim mode
+  (`NORMAL`/`INSERT`/`VISUAL`/`VISUAL LINE`, each a distinct high-contrast color — vim
+  mode isn't in the `permissions`/mode sense, it's literally `data.vim.mode`), git
+  branch or worktree label, and a `+insertions -deletions` diff-stat (standard
+  green/red, summed across `git diff --shortstat` and `git diff --cached --shortstat`
+  so it covers both staged and unstaged changes without erroring on a repo with no
+  commits yet — plain file-count wasn't communicating much on its own).
+- A muted dashed rule separates line 1 from line 2 when line 2 has anything to show — a
+  blank line was tried first but got silently collapsed by Claude Code's TUI renderer.
+- **Line 2** (only printed if there's something non-default to say — otherwise omitted
+  entirely): session name (only populated if you've named the session via `--name` or
+  `/rename` — naming a session is what makes it show up here), PR badge colored by
+  review state, a count of *other* Claude Code sessions currently `busy` (via `claude
+  agents --json`, filtered to exclude this session by `session_id`; idle sessions are
+  deliberately not tracked — too many idle sessions pile up to be a useful signal, so
+  this only answers "am I multitasking against something running right now"), an effort
+  badge (only shown when effort isn't the default `high`), and a `FAST` badge when fast
+  mode is on.
+
+Permission mode is **not** shown — it isn't in the statusline JSON payload and there's
+no other way for an external script to read it (checked: no env var, no session-state
+file). What you see near the input box for that is Claude Code's own built-in
+indicator, unrelated to this script.
+
+Session cost, "last tool used", and a rate-limit badge were considered and left out:
+cost is a notional estimate from list pricing (meaningless on a subscription plan and
+not currently useful for personal-plan work either); "last tool used" can only ever show
+the *last completed* tool, not one in progress, since the statusline command only reruns
+at message boundaries (debounced ~300ms) — logged as a possible future addition, not
+built; rate limits aren't something day-to-day usage runs into.
+
+The script is deliberately defensive — malformed stdin, a `git`/`claude` subprocess
+timeout, or any other failure falls back to printing `[claude]` rather than crashing and
+blanking the status line.
 
 ## How it works (`_mine/hooks/notify.py`)
 
@@ -77,4 +176,10 @@ flash-then-revert.
 ```sh
 tail -f ~/.claude/notify-debug.log   # watch notification resolution in real time
 hs -c "print(hs.console.getConsole())"  # Hammerspoon-side debug output (see hammerspoon/README.md)
+
+# feed the statusline a synthetic payload to check formatting/colors without waiting for a real render
+echo '{"session_id":"x","model":{"display_name":"Sonnet 5"},"cwd":"'"$PWD"'","context_window":{"used_percentage":20,"total_input_tokens":180000,"total_output_tokens":20000,"context_window_size":1000000}}' \
+  | python3 ~/.claude/_mine/scripts/statusline.py
+
+diff ~/.claude/settings.json.bak ~/.claude/settings.json   # see exactly what the last install.py merge changed
 ```
