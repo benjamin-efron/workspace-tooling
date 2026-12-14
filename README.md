@@ -15,7 +15,7 @@ never edit them directly, edit the source in this repo and re-run the relevant
 | [AeroSpace](https://github.com/nikitabobko/AeroSpace) | Tiling window manager — keybindings, workspace-to-monitor layout, window rules | [aerospace/README.md](aerospace/README.md) |
 | [Hammerspoon](https://www.hammerspoon.org) | macOS automation — visual feedback (window flash, workspace badge, monitor mouse-warp) and the Claude Code notification HUD | [hammerspoon/README.md](hammerspoon/README.md) |
 | [tmux](https://github.com/tmux/tmux) | Terminal multiplexer — vim-style navigation/resizing, TPM plugin management | [tmux/README.md](tmux/README.md) |
-| [Claude Code](https://claude.com/claude-code) | Stop/Notification hooks — resolves which AeroSpace window/workspace a Claude session is running in and hands it to Hammerspoon | [claude/README.md](claude/README.md) |
+| [Claude Code](https://claude.com/claude-code) | Stop/Notification hooks (resolves which AeroSpace window/workspace a session is in and hands it to Hammerspoon), a custom statusline, and a secret-safe backup of settings.json preferences | [claude/README.md](claude/README.md) |
 
 Each subdirectory README covers that tool in depth: what it depends on, how to install
 it, and the commands you'll reach for day to day. This file stays focused on the repo
@@ -97,7 +97,8 @@ python3 tmux/install.py
 # Run: tmux source ~/.tmux.conf
 
 python3 claude/install.py
-# Follow the printed instructions to add hooks to ~/.claude/settings.json
+# Merges managed preferences/statusline/hooks into ~/.claude/settings.json (backs it up
+# first); follow the printed instructions to update ~/.hammerspoon/init.lua
 ```
 
 See each tool's README for prerequisites, required macOS settings, and common commands.
