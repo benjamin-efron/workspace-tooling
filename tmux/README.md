@@ -51,6 +51,10 @@ Then press `prefix + I` inside tmux to install plugins (`tmux-resurrect`).
   `pbcopy`.
 - **Pane borders**: active pane highlighted in orange, top border shows pane index +
   title. Inactive panes are dimmed via `window-style`.
+- **Passthrough**: `allow-passthrough on` lets images and Claude Code's desktop
+  notifications reach Ghostty.
+- **Extended keys**: `extended-keys on` plus the `extkeys` terminal feature forward
+  modified keys such as Shift+Enter. Detach and reattach after first enabling this.
 - **New panes/windows** (`"`, `%`, `c`) open in the current pane's working directory.
 
 ## Common commands
