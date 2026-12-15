@@ -5,6 +5,12 @@
 # All bindings are in main mode using cmd-alt prefix.
 # q/w/e/r/t = monitor 1 workspaces, a/s/d/f/g = monitor 2 workspaces.
 
+config-version = 2
+
+# Keep these workspaces alive even when empty. config-version 1 inferred this from the
+# bindings below; version 2 requires it explicitly (workspace-cycle.py relies on it).
+persistent-workspaces = ['q', 'w', 'e', 'r', 't', 'a', 's', 'd', 'f', 'g']
+
 start-at-login = true
 
 enable-normalization-flatten-containers = true
