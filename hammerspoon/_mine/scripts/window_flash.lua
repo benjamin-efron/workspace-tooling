@@ -9,7 +9,20 @@ local lastFlash   = 0
 local activeCanvas = nil
 local activeTimer  = nil
 
-function M.show()
+-- Look up a window's frame via the window server (CGWindowList). Unlike
+-- hs.window.focusedWindow()/win:frame(), this doesn't message the owning app, so it
+-- can't block Hammerspoon's main thread when that app is unresponsive.
+local function frameForWindow(windowId)
+    for _, w in ipairs(hs.window.list(true) or {}) do
+        if w.kCGWindowNumber == windowId then
+            local b = w.kCGWindowBounds
+            return {x = b.X, y = b.Y, w = b.Width, h = b.Height}
+        end
+    end
+end
+
+-- windowId is the AeroSpace window id, which is the macOS CGWindowID.
+function M.show(windowId)
     local now = hs.timer.secondsSinceEpoch()
     if now - lastFlash < COOLDOWN then return end
     lastFlash = now
@@ -17,10 +30,9 @@ function M.show()
     if activeTimer  then activeTimer:stop();  activeTimer  = nil end
     if activeCanvas then activeCanvas:delete(); activeCanvas = nil end
 
-    local win = hs.window.focusedWindow()
-    if not win then return end
+    local frame = frameForWindow(windowId)
+    if not frame then return end
 
-    local frame = win:frame()
     local inset = FLASH_WIDTH / 2
     local canvas = hs.canvas.new(frame)
     canvas[1] = {
