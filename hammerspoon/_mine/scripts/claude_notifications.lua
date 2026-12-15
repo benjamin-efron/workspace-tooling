@@ -40,12 +40,6 @@ local webview = nil
 -- ── Helpers ───────────────────────────────────────────────────────────────────
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 
-local function focusedScreen()
-    local win = hs.window.focusedWindow()
-    if win then return win:screen() end
-    return hs.screen.mainScreen()
-end
-
 local function escapeHtml(s)
     return (tostring(s):gsub('[&<>"]', {
         ['&'] = '&amp;', ['<'] = '&lt;', ['>'] = '&gt;', ['"'] = '&quot;',
@@ -191,7 +185,7 @@ render = function()
 
     ensureWebview()
 
-    local sf = focusedScreen():frame()
+    local sf = hs.screen.mainScreen():frame()
     local n  = #notifications
     local h  = HEADER_H + math.max(n, 1) * ITEM_H + 8
 

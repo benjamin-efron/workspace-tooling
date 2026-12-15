@@ -7,6 +7,12 @@ navigation, monitor targeting) is delegated to the `aerospace` CLI via `hs.task.
 rather than Hammerspoon's own window/screen APIs, to keep AeroSpace as the single
 source of truth for focus/workspace state.
 
+**Never query other apps' windows from these modules** (`hs.window.focusedWindow()`,
+`win:frame()`, etc.). Those calls block Hammerspoon's single main thread for about 1.5s
+each while the target app is unresponsive, and queued events stack up into multi-second
+freezes. Take window ids and monitor names as arguments from the AeroSpace scripts, and
+use the window server (`hs.window.list`) or `hs.screen` for geometry.
+
 ## Depends on
 
 - **`aerospace` CLI binary** (`/opt/homebrew/bin/aerospace`) — `claude_notifications.lua`

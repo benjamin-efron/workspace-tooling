@@ -1,5 +1,7 @@
 local M = {}
 
+local MonitorSwitch = require('monitor_switch')
+
 local BADGE_W    = 72
 local BADGE_H    = 72
 local CORNER_R   = 14
@@ -11,14 +13,13 @@ local DURATION   = 0.5  -- seconds
 local activeCanvas = nil
 local activeTimer  = nil
 
--- Show a brief workspace badge on the focused screen.
--- label is the workspace name/number from AeroSpace.
-function M.show(label)
+-- Show a brief workspace badge on the given monitor (main screen if not found).
+-- label and monitorName are the workspace and monitor names from AeroSpace.
+function M.show(label, monitorName)
     if activeTimer  then activeTimer:stop();   activeTimer  = nil end
     if activeCanvas then activeCanvas:delete(); activeCanvas = nil end
 
-    local screen = (hs.window.focusedWindow() and hs.window.focusedWindow():screen())
-                or hs.screen.mainScreen()
+    local screen = MonitorSwitch.screenForName(monitorName) or hs.screen.mainScreen()
     local f = screen:frame()
 
     local x = f.x + (f.w - BADGE_W) / 2
