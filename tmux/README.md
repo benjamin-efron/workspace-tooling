@@ -53,6 +53,8 @@ Then press `prefix + I` inside tmux to install plugins (`tmux-resurrect`).
   title. Inactive panes are dimmed via `window-style`.
 - **Passthrough**: `allow-passthrough on` lets images and Claude Code's desktop
   notifications reach Ghostty.
+- **Focus events**: `focus-events on` tells apps such as Claude Code and nvim when
+  their pane gains or loses focus. Detach and reattach after first enabling this.
 - **Extended keys**: `extended-keys on` plus the `extkeys` terminal feature forward
   modified keys such as Shift+Enter. Detach and reattach after first enabling this.
 - **New panes/windows** (`"`, `%`, `c`) open in the current pane's working directory.
