@@ -14,7 +14,9 @@ Portable macOS workspace configuration. Each top-level directory is a tool. The 
 
 **Prerequisite checks.** Each `install.py` checks that the required binary or app is present and prints install instructions if not, rather than failing silently.
 
-**One-time manual steps are printed, not automated.** When a tool requires a one-time action per machine that can't be scripted safely (e.g. adding a snippet to an unmanaged config file), `install.py` prints clear instructions rather than modifying files it doesn't own.
+**Automate setup, but don't edit files this repo doesn't own.** Installers do as much as they safely can (install plugins, reload the app). Steps that can't be scripted, such as granting macOS permissions, go in `checklist.py`. The one exception is `~/.hammerspoon/init.lua`: `hammerspoon/install.py` keeps a single marked block in it with any required lines the rest of the file lacks, and changes nothing outside that block. Don't extend this to other files without asking.
+
+**The Makefile is only an entry point.** `make all` installs everything and `make <tool>` reinstalls one tool. The Makefile holds the order and nothing else; logic belongs in each `install.py`. `make deps` installs missing Homebrew packages from the `Brewfile` and must never upgrade existing ones.
 
 **Minimize Hammerspoon.** Hammerspoon is unreliable — prefer the `aerospace` CLI and Python for control flow (focus switching, workspace navigation, monitor targeting). Reserve Hammerspoon/Lua for drawing on-screen UI (canvases, overlays) and other tasks only it can do. When Hammerspoon must trigger a focus/workspace change, shell out to `aerospace` (via `hs.task.new`) rather than using Hammerspoon's own window/screen APIs (e.g. `hs.window():focus()`) — mixing the two causes AeroSpace's internal state to fall out of sync with macOS's actual focus, producing flicker/revert bugs. AeroSpace should be the single source of truth for focus and workspace state.
 
@@ -39,9 +41,10 @@ Not all tools need both `config/` and `scripts/` — use whatever structure make
    - Check prerequisites with a clear error message if missing.
    - Copy config files to their OS-expected locations, substituting `$HOME` with `str(Path.home())` if the tool doesn't expand env vars at runtime.
    - Fully replace any managed directories: `shutil.rmtree(dst)` then `shutil.copytree(src, dst)`.
-   - Print any one-time manual steps the user needs to take.
+   - Automate follow-up steps where safe, such as installing plugins or reloading the app.
+     Add steps that can't be automated to `checklist.py`.
 3. Add `_mine/` with the tool's config and/or scripts.
-4. Add the tool to the root README's table and install order.
+4. Add the tool to the root README's table, to `TOOLS` in the `Makefile`, and its packages to the `Brewfile`.
 5. Add a per-tool `README.md`: dependencies on other tools in this repo, install steps
    and prerequisites, and common commands.
 
@@ -55,13 +58,13 @@ Runtime scripts in `aerospace/_mine/scripts/` are called by AeroSpace bindings. 
 
 ### hammerspoon
 
-Hammerspoon manages visual feedback triggered by AeroSpace events: window border flash on focus change, workspace badge on workspace switch, and mouse warp on monitor switch. `install.py` only manages `~/.hammerspoon/_mine/` — it never touches `init.lua`, which varies per machine. Instead it prints a snippet for the user to add manually once.
+Hammerspoon manages visual feedback triggered by AeroSpace events: window border flash on focus change, workspace badge on workspace switch, and mouse warp on monitor switch. `install.py` fully manages `~/.hammerspoon/_mine/`, plus one marked block in `init.lua` (see the exception under Design principles); the rest of `init.lua` varies per machine and is left alone.
 
 The monitor mouse-warp (`monitor_switch.lua`'s `MonitorSwitch.onFocus`) is skipped when `hs.mouse.getCurrentScreen()` already equals the target screen — this covers both a mouse-driven monitor switch (clicking a window on the other monitor) and a same-monitor keyboard workspace jump (where the mouse never left that screen to begin with), neither of which should yank the cursor to the corner.
 
 ### tmux
 
-Standard tmux config. No path substitution needed. After install, run `tmux source ~/.tmux.conf`. Plugins are managed by TPM — if not yet installed, bootstrap instructions are printed by `install.py`.
+Standard tmux config. No path substitution needed. Plugins are managed by TPM; `install.py` clones it if needed, installs missing plugins, and reloads a running tmux server.
 
 ### neovim
 
@@ -71,7 +74,7 @@ After copying, `install.py` runs `bootstrap.lua` in headless Neovim to install m
 
 ### claude
 
-Claude Code hooks that fire on every `Stop` and `Notification` event. `install.py` copies `_mine/` to `~/.claude/_mine/` and prints the JSON snippet to add to `~/.claude/settings.json` — it never touches that file directly since it contains other per-machine settings.
+Claude Code hook script for `Stop` and `Notification` events, deliberately not registered in `_mine/settings/settings.json` (notifications are switched off; don't re-add the hooks unless asked). `install.py` copies `_mine/` to `~/.claude/_mine/` and merges only the keys this repo manages into `~/.claude/settings.json` (backing it up first), since that file also holds other per-machine settings.
 
 `notify.py` resolves which AeroSpace workspace and window the Claude session is on via:
 1. `$TMUX_PANE` → tmux session name (`#{session_name}`)

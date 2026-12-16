@@ -49,13 +49,15 @@ if NVIM_DIR.exists():
 shutil.copytree(TOOL / "_mine", NVIM_DIR)
 print(f"replaced {NVIM_DIR}/")
 
-print("installing missing plugins, parsers, and language servers...", flush=True)
+print("installing missing plugins, parsers, and language servers (slow the first time)...", flush=True)
 result = subprocess.run(
     ["nvim", "--headless", "-c", f"luafile {TOOL / 'bootstrap.lua'}"],
-    stdin=subprocess.DEVNULL,
+    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    text=True, errors="replace",
 )
-print()
 if result.returncode != 0:
+    print("\n".join(result.stdout.splitlines()[-40:]))
     print("ERROR: the config was installed, but some of the above failed. Re-run to retry.")
     sys.exit(1)
+print("plugins, parsers, and language servers ready")
 print("Restart any open nvim sessions to pick up changes.")
