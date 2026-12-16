@@ -63,6 +63,12 @@ The monitor mouse-warp (`monitor_switch.lua`'s `MonitorSwitch.onFocus`) is skipp
 
 Standard tmux config. No path substitution needed. After install, run `tmux source ~/.tmux.conf`. Plugins are managed by TPM — if not yet installed, bootstrap instructions are printed by `install.py`.
 
+### neovim
+
+NvChad-based config. `install.py` fully replaces `~/.config/nvim/`; the first time, an existing config it doesn't manage (no marker in `init.lua`) is moved to `~/.config/nvim.bak-<timestamp>/` instead of deleted. Plugin versions are deliberately not pinned: lazy.nvim's lockfile lives in `~/.local/share/nvim/`, outside the managed directory, and is not tracked.
+
+After copying, `install.py` runs `bootstrap.lua` in headless Neovim to install missing plugins, treesitter parsers, and Mason packages. A language server needs both its name in `lua/configs/lspconfig.lua` and its Mason package in `bootstrap.lua`.
+
 ### claude
 
 Claude Code hooks that fire on every `Stop` and `Notification` event. `install.py` copies `_mine/` to `~/.claude/_mine/` and prints the JSON snippet to add to `~/.claude/settings.json` — it never touches that file directly since it contains other per-machine settings.
