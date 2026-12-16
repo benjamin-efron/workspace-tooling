@@ -34,3 +34,13 @@ old_internal = CONFIG_DIR / "internal"
 if old_internal.exists():
     shutil.rmtree(old_internal)
     print(f"removed  {old_internal}/ (stale)")
+
+if subprocess.run(["pgrep", "-x", "AeroSpace"], capture_output=True).returncode == 0:
+    result = subprocess.run(["aerospace", "reload-config", "--no-gui"], capture_output=True, text=True)
+    output = (result.stdout + result.stderr).strip()
+    if output:
+        print(output)
+    if result.returncode != 0:
+        print("ERROR: AeroSpace could not load the new config.")
+        sys.exit(1)
+    print("reloaded AeroSpace")

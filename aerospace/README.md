@@ -20,18 +20,11 @@ be running in order to install itself.
 ## Install
 
 ```sh
-python3 aerospace/install.py
-aerospace reload-config
+make aerospace   # also reloads AeroSpace if it's running
 ```
 
 Install [Hammerspoon](../hammerspoon/README.md) first if you want focus feedback
 (border flash, workspace badge, mouse warp) working immediately after this step.
-
-### Prerequisite
-
-```sh
-brew install --cask nikitabobko/tap/aerospace
-```
 
 ### Required macOS settings
 

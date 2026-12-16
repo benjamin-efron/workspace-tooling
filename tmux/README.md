@@ -20,25 +20,11 @@ Nothing in this repo. This is the only tool that other tools optionally depend o
 ## Install
 
 ```sh
-python3 tmux/install.py
-tmux source ~/.tmux.conf   # reload config in any already-running tmux server
+make tmux
 ```
 
-### Prerequisite
-
-```sh
-brew install tmux
-```
-
-### One-time manual step
-
-Bootstrap TPM (Tmux Plugin Manager) if not already installed:
-
-```sh
-git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
-tmux source ~/.tmux.conf
-```
-Then press `prefix + I` inside tmux to install plugins (`tmux-resurrect`).
+This also installs TPM (Tmux Plugin Manager) and any missing plugins, and reloads a
+running tmux server.
 
 ## Config highlights (`_mine/tmux.conf`)
 

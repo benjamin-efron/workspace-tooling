@@ -29,11 +29,10 @@ relies on is already in place before it's wired up. See the
 ## Install
 
 ```sh
-python3 claude/install.py
+make claude
 ```
-Follow the printed instructions to confirm `ClaudeNotifications =
-require('claude_notifications')` is in `~/.hammerspoon/init.lua`. `_mine/hooks/` and
-`_mine/scripts/` are fully replaced on every run; `~/.claude/settings.json` is merged
+`_mine/hooks/` and `_mine/scripts/` are fully replaced on every run;
+`~/.claude/settings.json` is merged
 (see below), never fully replaced or printed-as-instructions.
 
 ## Settings backup (`_mine/settings/settings.json`)

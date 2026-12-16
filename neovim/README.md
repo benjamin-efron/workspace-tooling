@@ -11,7 +11,7 @@ reload files changed elsewhere as soon as its pane regains focus.
 ## Install
 
 ```sh
-python3 neovim/install.py
+make neovim
 ```
 
 This fully replaces `~/.config/nvim/`. If a config that this repo doesn't manage is
@@ -19,12 +19,9 @@ already there, it is moved to `~/.config/nvim.bak-<timestamp>/` first.
 
 ### Prerequisites
 
-```sh
-brew install neovim tree-sitter-cli ripgrep
-xcode-select --install   # git and a C compiler, for treesitter parsers
-```
-
-Node.js (for `npm`) is needed to install the language servers.
+`make deps` installs Neovim, `tree-sitter-cli`, `ripgrep`, and Node.js (for `npm`, unless
+something like nvm already provides it). Git and a C compiler come with the Xcode command
+line tools, which Homebrew sets up.
 
 Icons need a [Nerd Font](https://www.nerdfonts.com) in the terminal (Ghostty has the
 symbols built in).

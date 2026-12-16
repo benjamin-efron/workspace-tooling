@@ -32,33 +32,30 @@ badge, mouse warp) working the moment AeroSpace starts firing its callbacks.
 ## Install
 
 ```sh
-python3 hammerspoon/install.py
+make hammerspoon
 ```
 
-### Prerequisite
+This also links the `hs` CLI if it's missing and reloads Hammerspoon if it's running.
 
-```sh
-brew install --cask hammerspoon
-```
-Then enable CLI access: Hammerspoon menu → **Install CLI Tools** (needed for `hs -c ...`
-and for `install.py`'s prerequisite check to pass via the `hs` binary).
+### `init.lua`
 
-### One-time manual step
-
-`install.py` only manages `~/.hammerspoon/_mine/` — it never touches `init.lua`, since
-that file varies per machine and may contain other unmanaged config. After installing,
-add the snippet `install.py` prints to `~/.hammerspoon/init.lua`:
+`~/.hammerspoon/init.lua` varies per machine, so this repo doesn't own it. `install.py`
+checks it for the lines the modules need and keeps any that are missing in one marked
+block, leaving everything outside the block alone:
 
 ```lua
+-- >>> workspace-tooling (managed by hammerspoon/install.py) >>>
+require("hs.ipc")  -- enables the hs CLI
 package.path = package.path .. ';' .. os.getenv('HOME') .. '/.hammerspoon/_mine/?.lua'
-MonitorSwitch      = require('monitor_switch')
+MonitorSwitch = require('monitor_switch')
 WorkspaceIndicator = require('workspace_indicator')
-WindowFlash        = require('window_flash')
+WindowFlash = require('window_flash')
 ClaudeNotifications = require('claude_notifications')
+-- <<< workspace-tooling <<<
 ```
 
-Then reload Hammerspoon (see below). Re-running `install.py` after editing a script
-does **not** require re-adding this snippet — it's a one-time step per machine.
+If you already have all of these lines yourself, no block is added. When adding a module,
+add its line to `INIT_LINES` in `install.py`.
 
 ## Modules (`_mine/scripts/`)
 
