@@ -16,7 +16,7 @@ never edit them directly, edit the source in this repo and re-run the relevant
 | [Hammerspoon](https://www.hammerspoon.org) | macOS automation — visual feedback (window flash, workspace badge, monitor mouse-warp) and the Claude Code notification HUD | [hammerspoon/README.md](hammerspoon/README.md) |
 | [tmux](https://github.com/tmux/tmux) | Terminal multiplexer — vim-style navigation/resizing, TPM plugin management | [tmux/README.md](tmux/README.md) |
 | [Neovim](https://neovim.io) | Editor — NvChad-based config, plugins managed by lazy.nvim | [neovim/README.md](neovim/README.md) |
-| [Claude Code](https://claude.com/claude-code) | Stop/Notification hooks (resolves which AeroSpace window/workspace a session is in and hands it to Hammerspoon), a custom statusline, and a secret-safe backup of settings.json preferences | [claude/README.md](claude/README.md) |
+| [Claude Code](https://claude.com/claude-code) | Optional Stop/Notification hooks, off by default (resolves which AeroSpace window/workspace a session is in and hands it to Hammerspoon), a custom statusline, and a secret-safe backup of settings.json preferences | [claude/README.md](claude/README.md) |
 
 Each subdirectory README covers that tool in depth: what it depends on, how to install
 it, and the commands you'll reach for day to day. This file stays focused on the repo

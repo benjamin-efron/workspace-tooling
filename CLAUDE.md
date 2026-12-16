@@ -74,7 +74,7 @@ After copying, `install.py` runs `bootstrap.lua` in headless Neovim to install m
 
 ### claude
 
-Claude Code hooks that fire on every `Stop` and `Notification` event. `install.py` copies `_mine/` to `~/.claude/_mine/` and merges only the keys this repo manages into `~/.claude/settings.json` (backing it up first), since that file also holds other per-machine settings.
+Claude Code hook script for `Stop` and `Notification` events, deliberately not registered in `_mine/settings/settings.json` (notifications are switched off; don't re-add the hooks unless asked). `install.py` copies `_mine/` to `~/.claude/_mine/` and merges only the keys this repo manages into `~/.claude/settings.json` (backing it up first), since that file also holds other per-machine settings.
 
 `notify.py` resolves which AeroSpace workspace and window the Claude session is on via:
 1. `$TMUX_PANE` → tmux session name (`#{session_name}`)

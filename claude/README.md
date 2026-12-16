@@ -1,7 +1,7 @@
 # claude
 
-Three things: Claude Code hooks that fire on every `Notification` and `Stop` event and
-hand off to Hammerspoon's notification HUD, a custom statusline, and a mechanism for
+Three things: a Claude Code hook script for `Notification` and `Stop` events (currently
+[switched off](#notifications-are-off-by-default)) that hands off to Hammerspoon's notification HUD, a custom statusline, and a mechanism for
 backing up Claude Code preferences to this repo without ever committing secrets.
 
 ## Depends on
@@ -133,6 +133,26 @@ built; rate limits aren't something day-to-day usage runs into.
 The script is deliberately defensive — malformed stdin, a `git`/`claude` subprocess
 timeout, or any other failure falls back to printing `[claude]` rather than crashing and
 blanking the status line.
+
+## Notifications are off by default
+
+`notify.py` is installed, but `_mine/settings/settings.json` doesn't register it, so the
+notification HUD stays empty. To turn notifications on, add this under `hooks` in that
+file, do the same for `"Stop"`, and run `make claude`:
+
+```json
+"Notification": [
+  {
+    "matcher": "",
+    "hooks": [
+      { "type": "command", "command": "python3 $HOME/.claude/_mine/hooks/notify.py" }
+    ]
+  }
+]
+```
+
+`make claude` only adds hooks. To turn them off again, also remove them from
+`~/.claude/settings.json`.
 
 ## How it works (`_mine/hooks/notify.py`)
 
